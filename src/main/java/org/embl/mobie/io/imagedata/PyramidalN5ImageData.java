@@ -168,7 +168,7 @@ public class PyramidalN5ImageData< T extends NumericType< T > & NativeType< T > 
 
         PyramidContents< ? > pyramidContents = reader.readContents();
 
-        PyramidalBdv< ? > pyramidalBdv = new PyramidalBdv<>( ContextProvider.getContext(), pyramidContents );
+        PyramidalBdv< ? > pyramidalBdv = new PyramidalBdv<>( ContextProvider.getContext(), pyramidContents, sharedQueue );
 
         sourcesAndConverters = pyramidalBdv.asSources();
         datasetNames.addAll( OmeroMetadata.channelNames( uri, pyramidContents, sourcesAndConverters.size() ) );
