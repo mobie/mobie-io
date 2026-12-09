@@ -84,16 +84,30 @@ public class IOHelper {
 
     public static ResourceType getType(String uri)
     {
-        if ( ( uri.startsWith("http") && uri.contains( "s3." ) ) )
+        if ( uri.startsWith( "s3://" ) )
         {
             return IOHelper.ResourceType.S3;
         }
-        else if ( uri.startsWith("http") && uri.contains( ".zarr" ) )
+
+        if ( uri.startsWith( "http" ) )
         {
-            return IOHelper.ResourceType.S3;
-        }
-        else if ( uri.startsWith("http") )
-        {
+            try
+            {
+                final URI parsed = new URI( uri );
+                final String host = parsed.getHost() == null ? "" : parsed.getHost().toLowerCase();
+                final String path = parsed.getPath() == null ? "" : parsed.getPath().toLowerCase();
+
+                // Path-style custom S3 endpoints such as https://<site>.buckets.embl.de/<bucket>/...
+                if ( host.contains( ".buckets." ) || host.contains( "s3." ) || path.contains( ".zarr" ) )
+                    return IOHelper.ResourceType.S3;
+            }
+            catch ( URISyntaxException ignored )
+            {
+                final String lowerUri = uri.toLowerCase();
+                if ( lowerUri.contains( "s3." ) || lowerUri.contains( ".buckets." ) || lowerUri.contains( ".zarr" ) )
+                    return IOHelper.ResourceType.S3;
+            }
+
             return IOHelper.ResourceType.HTTP;
         }
         else

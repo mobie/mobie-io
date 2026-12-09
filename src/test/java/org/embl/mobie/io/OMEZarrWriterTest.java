@@ -9,7 +9,6 @@ import ij.plugin.ChannelSplitter;
 import mpicbg.spim.data.sequence.VoxelDimensions;
 import net.imglib2.realtransform.AffineTransform3D;
 import net.imglib2.type.numeric.NumericType;
-import net.imagej.patcher.LegacyInjector;
 import org.embl.mobie.io.imagedata.ImageData;
 import org.embl.mobie.io.util.IOHelper;
 import org.junit.jupiter.api.Test;

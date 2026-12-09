@@ -32,11 +32,10 @@ package org.embl.mobie.io.util;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -173,16 +172,70 @@ public abstract class S3Utils
     }
 
     public static String[] getBucketAndObject( String uri ) {
-        final String[] split = uri.split("/");
-        String bucket = split[3];
-        String object = Arrays.stream(split).skip(4).collect(Collectors.joining("/"));
-        return new String[]{bucket, object};
+        final URI parsedUri;
+        try
+        {
+            parsedUri = new URI( uri );
+        }
+        catch ( URISyntaxException e )
+        {
+            throw new IllegalArgumentException( "Invalid S3 URI: " + uri, e );
+        }
+
+        final String scheme = parsedUri.getScheme() == null ? "" : parsedUri.getScheme().toLowerCase();
+        if ( "s3".equals( scheme ) )
+        {
+            final String bucket = parsedUri.getHost();
+            final String object = trimLeadingSlash( parsedUri.getPath() );
+            if ( bucket == null || bucket.isEmpty() )
+                throw new IllegalArgumentException( "Could not parse S3 bucket from URI: " + uri );
+            return new String[]{ bucket, object };
+        }
+
+        final String rawPath = trimLeadingSlash( parsedUri.getPath() );
+        if ( rawPath.isEmpty() )
+            throw new IllegalArgumentException( "Could not parse S3 bucket from URI path: " + uri );
+
+        final int firstSlash = rawPath.indexOf( '/' );
+        final String bucket = firstSlash < 0 ? rawPath : rawPath.substring( 0, firstSlash );
+        final String object = firstSlash < 0 ? "" : rawPath.substring( firstSlash + 1 );
+
+        if ( bucket.isEmpty() )
+            throw new IllegalArgumentException( "Could not parse S3 bucket from URI path: " + uri );
+
+        return new String[]{ bucket, object };
     }
 
     public static String getEndpoint( String uri ) {
-        final String[] split = uri.split("/");
-        String endpoint = Arrays.stream(split).limit(3).collect(Collectors.joining("/"));
-        return endpoint;
+        final URI parsedUri;
+        try
+        {
+            parsedUri = new URI( uri );
+        }
+        catch ( URISyntaxException e )
+        {
+            throw new IllegalArgumentException( "Invalid S3 URI: " + uri, e );
+        }
+
+        final String scheme = parsedUri.getScheme() == null ? "" : parsedUri.getScheme().toLowerCase();
+        if ( "s3".equals( scheme ) )
+            return null;
+
+        if ( parsedUri.getHost() == null || parsedUri.getHost().isEmpty() )
+            throw new IllegalArgumentException( "Could not parse S3 endpoint from URI: " + uri );
+
+        final StringBuilder endpoint = new StringBuilder();
+        endpoint.append( parsedUri.getScheme() ).append( "://" ).append( parsedUri.getHost() );
+        if ( parsedUri.getPort() > 0 )
+            endpoint.append( ':' ).append( parsedUri.getPort() );
+        return endpoint.toString();
+    }
+
+    private static String trimLeadingSlash( String path )
+    {
+        if ( path == null || path.isEmpty() )
+            return "";
+        return path.startsWith( "/" ) ? path.substring( 1 ) : path;
     }
 
     public static String selectS3PathFromDirectory( String directory, String objectName ) throws IOException {
