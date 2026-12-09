@@ -2,7 +2,6 @@ package org.embl.mobie.io.imagedata;
 
 import bdv.viewer.SourceAndConverter;
 import net.imglib2.display.ColorConverter;
-import ome.zarr.fiji.bdv.OmeroDisplay;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.metadata.Omero;
 import org.embl.mobie.io.util.IOHelper;
@@ -29,7 +28,7 @@ final class OmeroMetadata
     static List< String > channelNames( String uri, PyramidContents< ? > contents, int numChannels )
     {
         String fileName = IOHelper.getFileName( uri );
-        List< Omero.Channel > omeroChannels = OmeroDisplay.channels( contents.omero(), numChannels );
+        List< Omero.Channel > omeroChannels = contents.omeroChannels();
         boolean noChannels = omeroChannels.isEmpty();
         List< String > names = new ArrayList<>();
         for ( int channelIndex = 0; channelIndex < numChannels; channelIndex++ )
@@ -55,7 +54,7 @@ final class OmeroMetadata
     static List< CanonicalDatasetMetadata > channelMetadata( String uri, PyramidContents< ? > contents,
             List< ? extends SourceAndConverter< ? > > sources )
     {
-        List< Omero.Channel > omeroChannels = OmeroDisplay.channels( contents.omero(), sources.size() );
+        List< Omero.Channel > omeroChannels = contents.omeroChannels();
         boolean noChannels = omeroChannels.isEmpty();
         List< CanonicalDatasetMetadata > metadata = new ArrayList<>();
         for ( int channelIndex = 0; channelIndex < sources.size(); channelIndex++ )
