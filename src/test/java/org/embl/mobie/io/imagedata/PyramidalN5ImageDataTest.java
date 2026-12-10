@@ -4,7 +4,10 @@ import bdv.viewer.SourceAndConverter;
 import mpicbg.spim.data.sequence.VoxelDimensions;
 import net.imagej.patcher.LegacyInjector;
 import net.imglib2.RandomAccessibleInterval;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 import java.io.File;
 import java.util.Arrays;
@@ -97,6 +100,32 @@ class PyramidalN5ImageDataTest
         Object pixelValue = source.getAt( 0, 0, 0 );
         System.out.println( "maxAsLongArray: " + Arrays.toString( maxAsLongArray ) );
         System.out.println();
+    }
+
+    @Test
+    @Tag( "integration" )
+    public void openHitt2tOMEZarrWithDefaultAwsCredentialsChain()
+    {
+        boolean credentialsAvailable = false;
+        try ( DefaultCredentialsProvider provider = DefaultCredentialsProvider.create() )
+        {
+            provider.resolveCredentials();
+            credentialsAvailable = true;
+        }
+        catch ( Exception ignored )
+        {
+        }
+
+        Assumptions.assumeTrue(
+                credentialsAvailable,
+                "Skipping: AWS SDK default credentials chain did not resolve credentials."
+        );
+
+        final PyramidalN5ImageData< ? > imageData = new PyramidalN5ImageData<>(
+                "https://hitt2t.buckets.embl.de/hitt2t/20251209/mm_Ki5_FFPE_20251209_S1/LM/r0_Mm_Ki5_FFPE_20251209_S1_slide19_DAPI.zarr"
+        );
+
+        assertNotNull( imageData.getSourcePair( 0 ).getB().getVoxelDimensions() );
     }
 
 }
