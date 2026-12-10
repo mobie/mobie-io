@@ -27,6 +27,7 @@ import org.janelia.saalfeldlab.n5.bdv.N5Viewer;
 import org.janelia.saalfeldlab.n5.ui.DataSelection;
 import org.janelia.saalfeldlab.n5.universe.N5Factory;
 import org.janelia.saalfeldlab.n5.universe.N5MetadataUtils;
+import org.janelia.saalfeldlab.n5.universe.StorageFormat;
 import org.janelia.saalfeldlab.n5.universe.metadata.IntColorMetadata;
 import org.janelia.saalfeldlab.n5.universe.metadata.N5Metadata;
 import org.janelia.saalfeldlab.n5.universe.metadata.canonical.CanonicalDatasetMetadata;
@@ -171,21 +172,30 @@ public class N5ImageData< T extends NumericType< T > & NativeType< T > > extends
             String datasetRootName = IOHelper.getFileName( uri );
 
             N5Factory n5Factory = new N5Factory();
-            if ( s3AccessAndSecretKey != null )
+            final URI endpointOverride = s3EndpointFromHttpUri( uri );
+
+            if ( endpointOverride != null )
             {
-                final URI endpointOverride = s3EndpointFromHttpUri( uri );
-                n5Factory = n5Factory.s3Configuration( builder -> {
-                    builder.credentialsProvider(
-                            StaticCredentialsProvider.create(
-                                    AwsBasicCredentials.create( s3AccessAndSecretKey[ 0 ], s3AccessAndSecretKey[ 1 ] ) ) );
-                    if ( endpointOverride != null )
+                // Allow AWS SDK default provider chain (env/profile/instance role) when no explicit keys are passed.
+                n5Factory = n5Factory.s3UseCredentials().s3Configuration( builder -> {
+                    if ( s3AccessAndSecretKey != null )
                     {
-                        // For custom S3 endpoints like https://*.buckets.embl.de/<bucket>/... .
-                        builder.endpointOverride( endpointOverride );
-                        builder.forcePathStyle( true );
-                        builder.region( Region.US_EAST_1 );
+                        builder.credentialsProvider(
+                                StaticCredentialsProvider.create(
+                                        AwsBasicCredentials.create( s3AccessAndSecretKey[ 0 ], s3AccessAndSecretKey[ 1 ] ) ) );
                     }
+
+                    // For custom S3 endpoints like https://*.buckets.embl.de/<bucket>/... .
+                    builder.endpointOverride( endpointOverride );
+                    builder.forcePathStyle( true );
+                    builder.region( Region.US_EAST_1 );
                 } );
+            }
+            else if ( s3AccessAndSecretKey != null )
+            {
+                n5Factory = n5Factory.s3Configuration( builder -> builder.credentialsProvider(
+                        StaticCredentialsProvider.create(
+                                AwsBasicCredentials.create( s3AccessAndSecretKey[ 0 ], s3AccessAndSecretKey[ 1 ] ) ) ) );
             }
 
             N5Reader n5 = openReaderWithS3Fallback( n5Factory, containerPath, uri );
@@ -289,7 +299,7 @@ public class N5ImageData< T extends NumericType< T > & NativeType< T > > extends
     {
         try
         {
-            return n5Factory.openReader( containerPath );
+            return openReaderWithLegacyZarrFallback( n5Factory, containerPath );
         }
         catch ( Exception firstException )
         {
@@ -299,7 +309,7 @@ public class N5ImageData< T extends NumericType< T > & NativeType< T > > extends
 
             try
             {
-                return n5Factory.openReader( s3Path );
+                return openReaderWithLegacyZarrFallback( n5Factory, s3Path );
             }
             catch ( Exception secondException )
             {
@@ -309,10 +319,42 @@ public class N5ImageData< T extends NumericType< T > & NativeType< T > > extends
         }
     }
 
+    private N5Reader openReaderWithLegacyZarrFallback( N5Factory n5Factory, String path ) throws IOException
+    {
+        try
+        {
+            return n5Factory.openReader( path );
+        }
+        catch ( Exception firstException )
+        {
+            if ( !isLikelyLegacyOmeZarr403OnZarrJson( path, firstException ) )
+                throw firstException;
+
+            try
+            {
+                // Legacy OME-Zarr (v0.4/v0.1) stores metadata in .zattrs/.zgroup, not zarr.json.
+                return n5Factory.openReader( StorageFormat.ZARR2, path );
+            }
+            catch ( Exception secondException )
+            {
+                secondException.addSuppressed( firstException );
+                throw secondException;
+            }
+        }
+    }
+
+    private boolean isLikelyLegacyOmeZarr403OnZarrJson( String path, Throwable throwable )
+    {
+        if ( path == null || !path.toLowerCase().contains( ".zarr" ) )
+            return false;
+
+        final String message = innermostMessage( throwable ).toLowerCase();
+        return message.contains( "zarr.json" )
+                && ( message.contains( "403" ) || message.contains( "forbidden" ) || message.contains( "access denied" ) );
+    }
+
     private String toS3UriFromHttpPath( String path )
     {
-        if ( s3AccessAndSecretKey == null )
-            return null;
 
         final URI parsedUri;
         try

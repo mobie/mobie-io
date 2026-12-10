@@ -7,6 +7,9 @@ import net.imglib2.RandomAccessibleInterval;
 import org.embl.mobie.io.ImageDataFormat;
 import org.embl.mobie.io.ImageDataOpener;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 import java.io.File;
 import java.util.List;
@@ -176,6 +179,32 @@ class N5ImageDataTest
         {
             throw new RuntimeException( e );
         }
+    }
+
+    @Test
+    @Tag( "integration" )
+    public void openHitt2tOMEZarrWithDefaultAwsCredentialsChain()
+    {
+        boolean credentialsAvailable = false;
+        try ( DefaultCredentialsProvider provider = DefaultCredentialsProvider.create() )
+        {
+            provider.resolveCredentials();
+            credentialsAvailable = true;
+        }
+        catch ( Exception ignored )
+        {
+        }
+
+        Assumptions.assumeTrue(
+                credentialsAvailable,
+                "Skipping: AWS SDK default credentials chain did not resolve credentials."
+        );
+
+        final N5ImageData< ? > n5ImageData = new N5ImageData<>(
+                "https://hitt2t.buckets.embl.de/hitt2t/20251209/mm_Ki5_FFPE_20251209_S1/LM/r0_Mm_Ki5_FFPE_20251209_S1_slide19_DAPI.zarr"
+        );
+
+        assertNotNull( n5ImageData.getSourcePair( 0 ).getB().getVoxelDimensions() );
     }
 
     public static void main( String[] args )

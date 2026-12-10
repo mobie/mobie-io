@@ -13,6 +13,7 @@
 
     <!-- ../scijava-scripts/release-version.sh - -skip-version-check - -skip-license-update -->
     <!-- mvn clean install -Dmaven.test.skip=true -->
+    <!-- mvn test -Dsurefire.excludedGroups= -Dgroups=integration   -->
     <url>https://github.com/mobie/mobie-io</url>
     <name>MoBIE IO</name>
     <description>Readers and writers for image data in MoBIE projects</description>
@@ -102,6 +103,8 @@
         <someModule.test.excludes>src/test/java/projects/local</someModule.test.excludes>
         <!-- IJ1 patch for test suite -->
         <scijava.surefire.args>-Xmx4024m -javaagent:${net.imagej:ij1-patcher:jar}=init</scijava.surefire.args>
+        <!-- Skip credential-dependent integration tests by default (can be overridden with -Dsurefire.excludedGroups=) -->
+        <surefire.excludedGroups>integration</surefire.excludedGroups>
 
         <!-- NB: Deploy releases to the SciJava Maven repository. -->
         <releaseProfiles>sign,deploy-to-scijava</releaseProfiles>
@@ -142,6 +145,7 @@
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                     <excludes>
                         <exclude>${someModule.test.excludes}</exclude>
 					</excludes>
