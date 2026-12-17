@@ -77,10 +77,25 @@ final class OmeroMetadata
                 max = omeroChannel.window().end();
             }
             if ( omeroChannel != null && omeroChannel.color() != null )
-                color = 0xff000000 | Integer.parseInt( omeroChannel.color(), 16 );
+                color = 0xff000000 | parseColor( uri, channelIndex, omeroChannel.color() );
 
             metadata.add( new CanonicalDatasetMetadata( uri, null, min, max, new IntColorMetadata( color ) ) );
         }
         return metadata;
+    }
+
+    /**
+     * Parses an OMERO channel {@code color}, which the spec writes as a hex RGB string such as
+     * {@code "00FFFF"}. A leading {@code #}, as some writers add it, is stripped with a warning.
+     */
+    private static int parseColor( String uri, int channelIndex, String color )
+    {
+        if ( color.startsWith( "#" ) )
+        {
+            System.err.println( "[WARNING] The OMERO color \"" + color + "\" of channel " + channelIndex + " in " + uri
+                    + " starts with \"#\", which the OME-Zarr spec does not allow. Reading it as \"" + color.substring( 1 ) + "\"." );
+            color = color.substring( 1 );
+        }
+        return Integer.parseInt( color, 16 );
     }
 }
