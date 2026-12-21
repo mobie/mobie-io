@@ -117,7 +117,7 @@
         <everit-json-schema.version>1.14.0</everit-json-schema.version>
         <toml4j.version>0.7.2</toml4j.version>
 
-        <ome-zarr-fiji.version>0.11.0</ome-zarr-fiji.version>
+        <ome-zarr-fiji.version>0.11.6</ome-zarr-fiji.version>
     </properties>
 
     <build>
@@ -284,4 +284,18 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+    <profiles>
+        <!-- Runs the integration tests when AWS keys are in the environment, as in CI. -->
+        <profile>
+            <id>integration-tests</id>
+            <activation>
+                <property>
+                    <name>env.AWS_ACCESS_KEY_ID</name>
+                </property>
+            </activation>
+            <properties>
+                <surefire.excludedGroups/>
+            </properties>
+        </profile>
+    </profiles>
 </project>
